@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home Wi-Fi — Hotspot Manager</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23FF6BB5'/%3E%3Cg fill='none' stroke='%2309090B' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17.5a10 10 0 0 1 14 0'/%3E%3Cpath d='M5.5 13.5a15 15 0 0 1 21 0'/%3E%3Cpath d='M12.5 21a5 5 0 0 1 7 0'/%3E%3Ccircle cx='16' cy='24.5' r='1.2' fill='%2309090B'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070708;
+      --surface: #121215;
+      --surface-2: #1A1A1F;
+      --border: #26262C;
+      --text: #F5F5F7;
+      --muted: #8E8E98;
+      --ink: #09090B;
+
+      --green: #2EE56B;
+      --pink: #FF6BB5;
+      --yellow: #F6E24B;
+      --blue: #4794FF;
+      --white: #FFFFFF;
+
+      --radius: 24px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 32px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: var(--pink);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 9px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .pill-btn:hover { transform: translateY(-1px); }
+    .pill-btn:active { transform: translateY(0); }
+
+    .pill-btn.white {
+      background: var(--white);
+      color: var(--ink);
+      border-color: var(--white);
+    }
+
+    .pill-btn.pink {
+      background: var(--pink);
+      color: var(--ink);
+      border-color: var(--pink);
+    }
+
+    .pill-btn.yellow {
+      background: var(--yellow);
+      color: var(--ink);
+      border-color: var(--yellow);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(46, 229, 107, 0.7);
+      animation: pulse 1.8s infinite;
+    }
+
+    .live-dot.paused {
+      background: var(--yellow);
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(46, 229, 107, 0.7); }
+      70% { box-shadow: 0 0 0 7px rgba(46, 229, 107, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(46, 229, 107, 0); }
+    }
+
+    .sudo-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(246, 226, 75, 0.12);
+      border: 1px solid rgba(246, 226, 75, 0.35);
+      color: var(--yellow);
+      border-radius: 18px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .sudo-banner.show { display: flex; }
+
+    .sudo-banner code {
+      background: rgba(0, 0, 0, 0.45);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      color: var(--text);
+      font-size: 0.76rem;
+    }
+
+    /* Bento Grid */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      border-radius: var(--radius);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-dark {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .card-yellow { background: var(--yellow); color: var(--ink); }
+    .card-pink { background: var(--pink); color: var(--ink); }
+    .card-green { background: var(--green); color: var(--ink); }
+    .card-blue { background: var(--blue); color: var(--ink); }
+
+    .col-3 { grid-column: span 3; }
+    .col-12 { grid-column: span 12; }
+
+    @media (max-width: 980px) {
+      .col-3 { grid-column: span 6; }
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 16px 14px 56px; }
+      .bento { gap: 10px; }
+      .col-3 { grid-column: span 6; }
+      .card { padding: 14px; border-radius: 20px; }
+      .card-head { margin-bottom: 10px; gap: 6px; }
+      .card-label { font-size: 0.68rem; }
+      .chip { font-size: 0.66rem; padding: 3px 7px; }
+      .big-stat { font-size: 1.45rem; }
+      .sub-stat { font-size: 0.74rem; }
+      .topbar { gap: 10px; }
+      .top-actions { width: 100%; justify-content: space-between; }
+      .controls { width: 100%; }
+      .search-input { width: 100%; }
+      .devices-grid { grid-template-columns: 1fr; }
+      .metric-box { padding: 8px 9px; }
+      .metric-v { font-size: 0.78rem; }
+      .hs-grid { grid-template-columns: 1fr; }
+      .svc-grid { grid-template-columns: 1fr; }
+      .modal { padding: 18px; border-radius: 22px; }
+      .toast { left: 16px; right: 16px; bottom: 16px; text-align: center; }
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.75;
+    }
+
+    .card-dark .card-label {
+      color: var(--muted);
+      opacity: 1;
+    }
+
+    .big-stat {
+      font-size: 2.15rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      margin-bottom: 6px;
+    }
+
+    .sub-stat {
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0.82;
+    }
+
+    .card-dark .sub-stat {
+      color: var(--muted);
+      opacity: 1;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(9, 9, 11, 0.12);
+      color: var(--ink);
+    }
+
+    .starburst {
+      position: absolute;
+      right: -12px;
+      top: -12px;
+      width: 78px;
+      height: 78px;
+      opacity: 0.16;
+      pointer-events: none;
+    }
+
+    .mono { font-family: var(--font-mono); }
+
+    .meter-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(9, 9, 11, 0.16);
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--ink);
+      transition: width 0.35s ease;
+    }
+
+    .split-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(9, 9, 11, 0.16);
+      margin-top: 14px;
+      gap: 2px;
+    }
+
+    .split-down { background: var(--ink); transition: width 0.35s ease; }
+    .split-up { background: rgba(255, 255, 255, 0.78); transition: width 0.35s ease; }
+
+    .chart-wrap {
+      height: 148px;
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    /* Devices Section */
+    .section-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .count-badge {
+      background: var(--green);
+      color: var(--ink);
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: var(--white);
+      color: var(--ink);
+      border-color: var(--white);
+    }
+
+    .search-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      padding: 8px 14px;
+      border-radius: 999px;
+      outline: none;
+      width: 210px;
+    }
+
+    .search-input:focus {
+      border-color: var(--blue);
+    }
+
+    .devices-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      gap: 14px;
+    }
+
+    .device-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .device-card:hover {
+      border-color: #3A3A44;
+      transform: translateY(-2px);
+    }
+
+    .device-card.offline {
+      opacity: 0.68;
+    }
+
+    .device-card.blocked {
+      border-color: rgba(255, 107, 181, 0.55);
+      background: linear-gradient(180deg, rgba(255, 107, 181, 0.06), var(--surface) 45%);
+    }
+
+    .dev-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dev-id {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .dev-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .dev-name-wrap {
+      min-width: 0;
+    }
+
+    .dev-name {
+      font-size: 1rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dev-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .status-online { background: rgba(46, 229, 107, 0.15); color: var(--green); }
+    .status-offline { background: var(--surface-2); color: var(--muted); }
+    .status-blocked { background: var(--pink); color: var(--ink); }
+    .status-timer { background: rgba(246, 226, 75, 0.16); color: var(--yellow); font-size: 0.69rem; }
+
+    .dev-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--surface-2);
+      border-radius: 14px;
+      padding: 10px 11px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .metric-box:hover { background: #22222A; }
+
+    .metric-k {
+      font-size: 0.69rem;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+
+    .metric-v {
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .tag-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-tag {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .dev-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .act-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+
+    .act-btn:hover { transform: translateY(-1px); background: #26262F; }
+    .act-btn.block { border-color: rgba(255, 107, 181, 0.45); color: var(--pink); }
+    .act-btn.block:hover { background: var(--pink); color: var(--ink); }
+    .act-btn.unblock { background: var(--green); border-color: var(--green); color: var(--ink); }
+    .act-btn.timer-active { border-color: rgba(246, 226, 75, 0.55); color: var(--yellow); }
+
+    /* Signal bars */
+    .sig-wrap {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      margin-right: 4px;
+    }
+
+    .sig-bar {
+      width: 3px;
+      border-radius: 2px;
+      background: #32323A;
+    }
+
+    .sig-bar.on.excellent { background: var(--green); }
+    .sig-bar.on.good { background: var(--green); }
+    .sig-bar.on.fair { background: var(--yellow); }
+    .sig-bar.on.weak { background: var(--pink); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      margin: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 22px;
+    }
+
+    .modal.wide { max-width: 600px; }
+
+    .modal h2 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .modal .muted-mac {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .field { margin-bottom: 14px; }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      padding: 10px 12px;
+      border-radius: 14px;
+      outline: none;
+    }
+
+    .field input:focus, .field select:focus {
+      border-color: var(--pink);
+    }
+
+    .preset-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .preset-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .preset-btn.selected {
+      background: var(--yellow);
+      border-color: var(--yellow);
+      color: var(--ink);
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .mode-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      font-family: var(--font-sans);
+    }
+
+    .mode-card.selected {
+      border-color: var(--yellow);
+      background: rgba(246, 226, 75, 0.1);
+    }
+
+    .mode-card strong { display: block; font-size: 0.85rem; margin-bottom: 2px; }
+    .mode-card span { font-size: 0.74rem; color: var(--muted); }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .traffic-stats-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .traffic-box {
+      background: var(--surface-2);
+      border-radius: 18px;
+      padding: 14px 16px;
+    }
+
+    .traffic-box.green { background: var(--green); color: var(--ink); }
+    .traffic-box.blue { background: var(--blue); color: var(--ink); }
+    .traffic-box.green .metric-k, .traffic-box.blue .metric-k { color: rgba(9, 9, 11, 0.72); }
+
+    .mode-card.selected[data-mode="block_in"] {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--ink);
+    }
+
+    .mode-card.selected[data-mode="unblock_in"] {
+      background: var(--pink);
+      border-color: var(--pink);
+      color: var(--ink);
+    }
+
+    .mode-card.selected span { color: rgba(9, 9, 11, 0.75); }
+
+    .timer-hero {
+      background: var(--yellow);
+      color: var(--ink);
+      border-radius: 20px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .timer-hero-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.72;
+      margin-bottom: 4px;
+    }
+
+    .timer-hero-main {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .timer-hero-sub {
+      font-size: 0.82rem;
+      font-weight: 700;
+      opacity: 0.8;
+      margin-top: 4px;
+    }
+
+    .range-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      outline: none;
+      margin: 10px 0 6px;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--yellow);
+      border: 3px solid var(--ink);
+      cursor: pointer;
+    }
+
+    .clock-dial {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .dial-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dial-btn {
+      width: 44px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    .dial-btn:hover { background: var(--white); color: var(--ink); }
+
+    .dial-num {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+      min-width: 52px;
+      text-align: center;
+    }
+
+    .dial-colon {
+      font-family: var(--font-mono);
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .svc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .svc-tile {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .svc-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
+
+    .svc-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .svc-time {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .raw-domains-list {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      max-height: 140px;
+      overflow-y: auto;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      scrollbar-width: thin;
+      scrollbar-color: #2E2E36 transparent;
+    }
+
+    .raw-domains-list.open { display: flex; }
+    .raw-domains-list::-webkit-scrollbar { width: 5px; }
+    .raw-domains-list::-webkit-scrollbar-track { background: transparent; }
+    .raw-domains-list::-webkit-scrollbar-thumb { background: #2E2E36; border-radius: 999px; }
+
+    .clickable-card {
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .clickable-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .inline-drawer {
+      display: none;
+      animation: drawerIn 0.18s ease-out;
+    }
+
+    .inline-drawer.open { display: block; }
+
+    @keyframes drawerIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .wifi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .wifi-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+
+    .wifi-card:hover { border-color: var(--pink); transform: translateY(-1px); }
+
+    .wifi-card.connected {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--ink);
+    }
+
+    .wifi-card.connected .wifi-meta { color: rgba(9, 9, 11, 0.72); }
+
+    .wifi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+
+    .wifi-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .wifi-inline-pw {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .wifi-inline-pw input {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.78rem;
+      padding: 7px 10px;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    .wifi-inline-pw input:focus { border-color: var(--pink); }
+
+    .hs-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1.2fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .hs-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--white);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.84rem;
+      padding: 11px 18px;
+      border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+            <circle cx="12" cy="20" r="1"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Home Wi-Fi</h1>
+          <p id="lastUpdated">Connecting to hotspot…</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="pill-btn" id="toggleLiveBtn" type="button" title="Pause or resume 2-second auto-refresh">
+          <span class="live-dot" id="liveDot"></span>
+          <span id="liveText">Live · 2s</span>
+        </button>
+        <button class="pill-btn white" id="refreshBtn" type="button">
+          Refresh
+          <span>↻</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sudo Notice Banner (only shown if server lacks iptables permission) -->
+    <div class="sudo-banner" id="sudoBanner">
+      <span>Block / Unblock & Timers need firewall access. Start the server with sudo to enable them:</span>
+      <code>sudo python3 /home/ryanm/Documents/projects/work/space/wifi-manager/server.py</code>
+    </div>
+
+    <!-- Bento Grid -->
+    <section class="bento">
+      <!-- Hotspot Card (Yellow) -->
+      <div class="card card-yellow col-3 clickable-card" id="hotspotCard" title="Click to configure hotspot">
+        <svg class="starburst" viewBox="0 0 100 100" fill="currentColor">
+          <path d="M50 0 L57 38 L95 25 L65 50 L95 75 L57 62 L50 100 L43 62 L5 75 L35 50 L5 25 L43 38 Z"/>
+        </svg>
+        <div class="card-head">
+          <span class="card-label">Hotspot</span>
+          <span class="chip" id="apStateChip">Active</span>
+        </div>
+        <div class="big-stat" id="apSsid">home</div>
+        <div class="sub-stat mono" id="apMeta">192.168.77.1 · Ch 10</div>
+        <div class="meter-track">
+          <div class="meter-fill" id="apMeter" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Upstream Wi-Fi Card (Pink) -->
+      <div class="card card-pink col-3 clickable-card" id="upstreamCard" title="Click to switch upstream Wi-Fi">
+        <svg class="starburst" viewBox="0 0 100 100" fill="currentColor">
+          <path d="M50 0 L56 40 L92 18 L64 48 L98 62 L60 60 L72 98 L50 66 L28 98 L40 60 L2 62 L36 48 L8 18 L44 40 Z"/>
+        </svg>
+        <div class="card-head">
+          <span class="card-label">Upstream Wi-Fi</span>
+          <span class="chip" id="upSignalChip">— dBm</span>
+        </div>
+        <div class="big-stat" id="upSsid">—</div>
+        <div class="sub-stat mono" id="upMeta">wlo1 · —</div>
+        <div class="meter-track">
+          <div class="meter-fill" id="upMeter" style="width: 65%"></div>
+        </div>
+      </div>
+
+      <!-- Connected Now Card (Green) -->
+      <div class="card card-green col-3">
+        <div class="card-head">
+          <span class="card-label">Connected Now</span>
+          <span class="chip" id="knownChip">0 known</span>
+        </div>
+        <div class="big-stat" id="onlineCount">0</div>
+        <div class="sub-stat" id="liveSpeedSum">↓ 0 B/s · ↑ 0 B/s</div>
+        <div style="margin-top: 10px; height: 22px;">
+          <svg id="miniSpark" viewBox="0 0 120 24" width="100%" height="22" preserveAspectRatio="none">
+            <polyline fill="none" stroke="#09090B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="0,20 120,20"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Shared Traffic Card (Blue) -->
+      <div class="card card-blue col-3">
+        <div class="card-head">
+          <span class="card-label">Shared Traffic</span>
+          <span class="chip" id="ratioChip">↓ 0%</span>
+        </div>
+        <div class="big-stat" id="totalTraffic">0 MB</div>
+        <div class="sub-stat mono" id="trafficSplit">↓ 0 MB · ↑ 0 MB</div>
+        <div class="split-bar">
+          <div class="split-down" id="splitDown" style="width: 80%"></div>
+          <div class="split-up" id="splitUp" style="width: 20%"></div>
+        </div>
+      </div>
+
+      <!-- Inline Hotspot Config Drawer -->
+      <div class="card card-dark col-12 inline-drawer" id="hotspotDrawer" style="border-color: rgba(246, 226, 75, 0.45);">
+        <div class="card-head" style="margin-bottom: 6px;">
+          <div>
+            <span class="card-label" style="color: var(--yellow);">Hotspot Settings</span>
+            <div style="font-size: 0.98rem; font-weight: 800; margin-top: 2px;">Rename, rotate password, or change channel</div>
+          </div>
+          <div class="action-group">
+            <button class="act-btn block" id="stopHotspotBtn" type="button">Stop Hotspot</button>
+            <button class="act-btn" id="closeHotspotDrawerBtn" type="button">✕</button>
+          </div>
+        </div>
+        <form id="hotspotForm" class="hs-grid">
+          <div class="field" style="margin-bottom:0;">
+            <label for="hsSsid">Hotspot Name</label>
+            <input id="hsSsid" type="text" maxlength="32" required />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="hsPassword">New Password</label>
+            <div style="display:flex; gap:6px;">
+              <input id="hsPassword" type="password" placeholder="Min 8 chars" minlength="8" style="flex:1;" />
+              <button type="button" class="act-btn" id="togglePwBtn" style="border-radius:14px;">Show</button>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="hsChannel">Channel</label>
+            <input id="hsChannel" type="number" min="1" max="13" value="10" required />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="hsGateway">Gateway</label>
+            <input id="hsGateway" type="text" value="192.168.77.1" required />
+          </div>
+          <button class="pill-btn yellow" type="submit" id="applyHotspotBtn" style="height: 41px;">Apply &amp; Restart</button>
+        </form>
+      </div>
+
+      <!-- Inline Upstream Wi-Fi Switcher Drawer -->
+      <div class="card card-dark col-12 inline-drawer" id="upstreamDrawer" style="border-color: rgba(255, 107, 181, 0.45);">
+        <div class="card-head" style="margin-bottom: 4px;">
+          <div>
+            <span class="card-label" style="color: var(--pink);">Nearby Wi-Fi Networks</span>
+            <div style="font-size: 0.98rem; font-weight: 800; margin-top: 2px;" id="upstreamCurrentSub">Tap any network to switch</div>
+          </div>
+          <div class="action-group">
+            <button class="pill-btn white" id="rescanWifiBtn" type="button" style="padding: 6px 13px; font-size: 0.76rem;">Rescan ↻</button>
+            <button class="act-btn" id="closeUpstreamDrawerBtn" type="button">✕</button>
+          </div>
+        </div>
+        <div class="wifi-grid" id="wifiList"></div>
+      </div>
+
+      <!-- Live Throughput Chart (Dark) -->
+      <div class="card card-dark col-12">
+        <div class="card-head">
+          <div>
+            <span class="card-label">Live Hotspot Throughput</span>
+            <div style="font-size: 1.15rem; font-weight: 800; margin-top: 4px;" id="chartHeadline">
+              ↓ 0 B/s <span style="color: var(--muted); font-weight: 600; font-size: 0.9rem;">download</span>
+              &nbsp;·&nbsp;
+              ↑ 0 B/s <span style="color: var(--muted); font-weight: 600; font-size: 0.9rem;">upload</span>
+            </div>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-dot" style="background: var(--green)"></span>Download</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--blue)"></span>Upload</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="trafficChart" viewBox="0 0 800 140" width="100%" height="140" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="greenGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2EE56B" stop-opacity="0.32"/>
+                <stop offset="100%" stop-color="#2EE56B" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="35" x2="800" y2="35" stroke="#222228" stroke-dasharray="4 4"/>
+            <line x1="0" y1="70" x2="800" y2="70" stroke="#222228" stroke-dasharray="4 4"/>
+            <line x1="0" y1="105" x2="800" y2="105" stroke="#222228" stroke-dasharray="4 4"/>
+            <path id="downArea" d="" fill="url(#greenGrad)"/>
+            <path id="downLine" d="" fill="none" stroke="#2EE56B" stroke-width="2.5" stroke-linecap="round"/>
+            <path id="upLine" d="" fill="none" stroke="#4794FF" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Devices Section -->
+    <section>
+      <div class="section-bar">
+        <div class="section-title">
+          Devices
+          <span class="count-badge" id="devicesBadge">0</span>
+        </div>
+
+        <div class="controls">
+          <button class="filter-pill active" data-filter="all" type="button">All</button>
+          <button class="filter-pill" data-filter="online" type="button">Online</button>
+          <button class="filter-pill" data-filter="blocked" type="button">Blocked</button>
+          <button class="filter-pill" data-filter="offline" type="button">Recent</button>
+          <input class="search-input" id="searchInput" type="search" placeholder="Search name, IP, MAC…" />
+        </div>
+      </div>
+
+      <div class="devices-grid" id="devicesGrid"></div>
+    </section>
+  </div>
+
+  <!-- Edit Device Modal -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <h2>Customize Device</h2>
+      <p class="muted-mac mono" id="modalMac"></p>
+      <form id="editForm">
+        <input type="hidden" id="editMac" />
+        <div class="field">
+          <label for="editNickname">Nickname</label>
+          <input id="editNickname" type="text" placeholder="e.g. Ryan's Phone, Living Room TV" maxlength="40" />
+        </div>
+        <div class="field">
+          <label for="editType">Device Type</label>
+          <select id="editType">
+            <option value="phone">Phone</option>
+            <option value="laptop">Laptop / PC</option>
+            <option value="tv">Smart TV</option>
+            <option value="tablet">Tablet</option>
+            <option value="device">Other Device</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="editNote">Note</label>
+          <input id="editNote" type="text" placeholder="Optional note (e.g. Guest, Work)" maxlength="120" />
+        </div>
+        <div class="modal-actions">
+          <button class="pill-btn" id="cancelModalBtn" type="button">Cancel</button>
+          <button class="pill-btn white" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Timer Modal -->
+  <div class="modal-backdrop" id="timerModal">
+    <div class="modal">
+      <h2 id="timerTitle">Device Timer</h2>
+      <p class="muted-mac mono" id="timerSub"></p>
+      <form id="timerForm">
+        <input type="hidden" id="timerMac" />
+        <div class="mode-grid">
+          <button type="button" class="mode-card selected" data-mode="block_in">
+            <strong>Allow for now</strong>
+            <span>Auto-block when timer ends</span>
+          </button>
+          <button type="button" class="mode-card" data-mode="unblock_in">
+            <strong>Block for now</strong>
+            <span>Auto-unblock when timer ends</span>
+          </button>
+        </div>
+
+        <div class="timer-hero">
+          <svg class="starburst" viewBox="0 0 100 100" fill="currentColor">
+            <path d="M50 0 L57 38 L95 25 L65 50 L95 75 L57 62 L50 100 L43 62 L5 75 L35 50 L5 25 L43 38 Z"/>
+          </svg>
+          <div class="timer-hero-label" id="timerHeroLabel">Scheduled Action</div>
+          <div class="timer-hero-main mono" id="timerHeroMain">BLOCKS IN 30 MIN</div>
+          <div class="timer-hero-sub" id="timerHeroSub">At 18:10 today</div>
+        </div>
+
+        <div class="field">
+          <div class="preset-row" style="margin-bottom: 12px;">
+            <button type="button" class="preset-btn selected" id="tabCountdown">Countdown</button>
+            <button type="button" class="preset-btn" id="tabClock">At Clock Time</button>
+          </div>
+
+          <div id="countdownWrap">
+            <div class="preset-row">
+              <button type="button" class="preset-btn dur-btn" data-min="15">15m</button>
+              <button type="button" class="preset-btn dur-btn selected" data-min="30">30m</button>
+              <button type="button" class="preset-btn dur-btn" data-min="60">1h</button>
+              <button type="button" class="preset-btn dur-btn" data-min="120">2h</button>
+              <button type="button" class="preset-btn dur-btn" data-min="240">4h</button>
+            </div>
+            <input class="range-slider" id="timerSlider" type="range" min="5" max="240" step="5" value="30" />
+            <input id="timerMinutes" type="hidden" value="30" />
+          </div>
+
+          <div id="clockWrap" style="display:none;">
+            <div class="clock-dial">
+              <div class="dial-col">
+                <button type="button" class="dial-btn" id="hourUp">+</button>
+                <div class="dial-num" id="dialHour">23</div>
+                <button type="button" class="dial-btn" id="hourDown">−</button>
+              </div>
+              <div class="dial-colon">:</div>
+              <div class="dial-col">
+                <button type="button" class="dial-btn" id="minUp">+</button>
+                <div class="dial-num" id="dialMin">30</div>
+                <button type="button" class="dial-btn" id="minDown">−</button>
+              </div>
+            </div>
+            <div class="preset-row" style="justify-content:center; margin-bottom:0;">
+              <button type="button" class="preset-btn clock-preset" data-time="22:00">22:00</button>
+              <button type="button" class="preset-btn clock-preset" data-time="23:00">23:00</button>
+              <button type="button" class="preset-btn clock-preset" data-time="00:00">00:00</button>
+              <button type="button" class="preset-btn clock-preset" data-time="06:00">06:00</button>
+            </div>
+            <input id="timerClock" type="hidden" value="23:30" />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="pill-btn pink" id="cancelTimerActionBtn" type="button" style="display:none; margin-right:auto;">Clear Timer</button>
+          <button class="pill-btn" id="closeTimerModalBtn" type="button">Cancel</button>
+          <button class="pill-btn yellow" type="submit">Start Timer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Device Traffic Modal -->
+  <div class="modal-backdrop" id="trafficModal">
+    <div class="modal wide">
+      <h2 id="trafficTitle">Device Traffic</h2>
+      <p class="muted-mac mono" id="trafficSub"></p>
+
+      <div class="traffic-stats-row">
+        <div class="traffic-box green">
+          <div class="metric-k">Live Speed</div>
+          <div class="metric-v mono" id="trafficLiveSpeed">↓ 0 B/s · ↑ 0 B/s</div>
+        </div>
+        <div class="traffic-box blue">
+          <div class="metric-k">Total Session Data</div>
+          <div class="metric-v mono" id="trafficTotalData">↓ 0 B · ↑ 0 B</div>
+        </div>
+      </div>
+
+      <div class="card card-dark" style="padding: 14px; border-radius: 18px; margin-bottom: 12px;">
+        <div class="card-head" style="margin-bottom: 6px;">
+          <span class="card-label">Per-Device Live Throughput</span>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-dot" style="background: var(--green)"></span>Down</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--blue)"></span>Up</span>
+          </div>
+        </div>
+        <svg id="devTrafficChart" viewBox="0 0 540 130" width="100%" height="130" preserveAspectRatio="none">
+          <line x1="0" y1="32" x2="540" y2="32" stroke="#222228" stroke-dasharray="4 4"/>
+          <line x1="0" y1="65" x2="540" y2="65" stroke="#222228" stroke-dasharray="4 4"/>
+          <line x1="0" y1="98" x2="540" y2="98" stroke="#222228" stroke-dasharray="4 4"/>
+          <path id="devDownLine" d="" fill="none" stroke="#2EE56B" stroke-width="2.5" stroke-linecap="round"/>
+          <path id="devUpLine" d="" fill="none" stroke="#4794FF" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <div class="card card-dark" style="padding: 14px; border-radius: 18px;">
+        <div class="card-head" style="margin-bottom: 10px;">
+          <span class="card-label">Using Internet For</span>
+          <button class="act-btn" id="toggleRawDomainsBtn" type="button" style="padding: 4px 10px; font-size: 0.7rem;">Show domains</button>
+        </div>
+        <div class="svc-grid" id="trafficServices"></div>
+        <div class="raw-domains-list" id="trafficDomains"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="pill-btn white" id="closeTrafficModalBtn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      live: true,
+      filter: 'all',
+      search: '',
+      data: null,
+      timerMode: 'block_in',
+      activeTrafficMac: null,
+    };
+
+    const avatarColors = ['#2EE56B', '#FF6BB5', '#F6E24B', '#4794FF'];
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function fmtBytes(bytes) {
+      if (!bytes || bytes < 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let i = 0;
+      let val = bytes;
+      while (val >= 1024 && i < units.length - 1) {
+        val /= 1024;
+        i++;
+      }
+      return `${val >= 10 || i === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[i]}`;
+    }
+
+    function fmtSpeed(bps) {
+      return `${fmtBytes(bps)}/s`;
+    }
+
+    function fmtDuration(sec) {
+      if (!sec) return '—';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return `${h}h ${m}m`;
+      if (m > 0) return `${m}m ${s}s`;
+      return `${s}s`;
+    }
+
+    function deviceIconSvg(type) {
+      if (type === 'phone') {
+        return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`;
+      }
+      if (type === 'laptop') {
+        return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`;
+      }
+      if (type === 'tv') {
+        return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><polyline points="8 2 12 5 16 2"/></svg>`;
+      }
+      if (type === 'tablet') {
+        return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`;
+      }
+      return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3"/></svg>`;
+    }
+
+    function signalBarsHtml(dbm, quality) {
+      const levels = quality === 'excellent' ? 4 : quality === 'good' ? 3 : quality === 'fair' ? 2 : quality === 'weak' ? 1 : 0;
+      return `<span class="sig-wrap">${[4, 7, 10, 12].map((h, i) => `<span class="sig-bar ${i < levels ? 'on ' + quality : ''}" style="height:${h}px"></span>`).join('')}</span>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function makeSvgPath(vals, w, h, padTop, maxVal) {
+      if (!vals.length) return '';
+      return vals.map((v, i) => {
+        const x = vals.length === 1 ? w : (i / (vals.length - 1)) * w;
+        const y = padTop + (1 - v / maxVal) * (h - padTop);
+        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+    }
+
+    function renderCharts(history) {
+      if (!history || history.length === 0) return;
+
+      const totals = history.map(h => h.down_bps + h.up_bps);
+      const maxMini = Math.max(1024, ...totals);
+      const miniPts = totals.map((v, i) => {
+        const x = history.length === 1 ? 120 : (i / (history.length - 1)) * 120;
+        const y = 21 - (v / maxMini) * 18;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      document.querySelector('#miniSpark polyline').setAttribute('points', miniPts);
+
+      const w = 800, h = 132, padTop = 10;
+      const maxVal = Math.max(10 * 1024, ...history.map(p => Math.max(p.down_bps, p.up_bps)));
+      const downPath = makeSvgPath(history.map(p => p.down_bps), w, h, padTop, maxVal);
+      const upPath = makeSvgPath(history.map(p => p.up_bps), w, h, padTop, maxVal);
+      document.getElementById('downLine').setAttribute('d', downPath);
+      document.getElementById('upLine').setAttribute('d', upPath);
+      document.getElementById('downArea').setAttribute('d', `${downPath} L${w},${h} L0,${h} Z`);
+    }
+
+    function renderTrafficModal() {
+      if (!state.activeTrafficMac || !state.data) return;
+      const dev = state.data.devices.find(d => d.mac === state.activeTrafficMac);
+      if (!dev) return;
+
+      document.getElementById('trafficTitle').textContent = `${dev.display_name} · Traffic`;
+      document.getElementById('trafficSub').textContent = `${dev.ip} · ${dev.mac}`;
+      document.getElementById('trafficLiveSpeed').textContent = `↓ ${fmtSpeed(dev.down_bps)} · ↑ ${fmtSpeed(dev.up_bps)}`;
+      document.getElementById('trafficTotalData').textContent = `↓ ${fmtBytes(dev.down_bytes)} · ↑ ${fmtBytes(dev.up_bytes)}`;
+
+      const hist = dev.traffic_history || [];
+      const w = 540, h = 122, padTop = 10;
+      const maxVal = Math.max(10 * 1024, ...hist.map(p => Math.max(p.down_bps, p.up_bps)));
+      document.getElementById('devDownLine').setAttribute('d', makeSvgPath(hist.map(p => p.down_bps), w, h, padTop, maxVal));
+      document.getElementById('devUpLine').setAttribute('d', makeSvgPath(hist.map(p => p.up_bps), w, h, padTop, maxVal));
+
+      const act = dev.activity || { services: [], service_summary: [], recent_domains: [] };
+      const svcEl = document.getElementById('trafficServices');
+      const domEl = document.getElementById('trafficDomains');
+      const rawBtn = document.getElementById('toggleRawDomainsBtn');
+
+      const fmtAgo = (ts) => {
+        const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+        if (diff < 20) return 'just now';
+        if (diff < 60) return `${diff}s ago`;
+        const m = Math.floor(diff / 60);
+        return m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ago`;
+      };
+
+      if (!state.data.can_sniff) {
+        svcEl.innerHTML = `<div style="grid-column:1/-1; font-size:0.78rem; color:var(--muted);">Run the server with <code class="mono">sudo</code> to see live apps &amp; domains.</div>`;
+        domEl.innerHTML = '';
+        rawBtn.style.display = 'none';
+      } else {
+        const summary = act.service_summary || [];
+        svcEl.innerHTML = summary.length
+          ? summary.map((s, idx) => `
+              <div class="svc-tile">
+                <span class="svc-left">
+                  <span class="svc-dot" style="background:${avatarColors[idx % avatarColors.length]}"></span>
+                  ${escapeHtml(s.name)}
+                </span>
+                <span class="svc-time">${fmtAgo(s.last_ts)}</span>
+              </div>
+            `).join('')
+          : `<div style="grid-column:1/-1; font-size:0.78rem; color:var(--muted);">Waiting for app activity from this device…</div>`;
+
+        const doms = act.recent_domains || [];
+        rawBtn.style.display = doms.length ? 'inline-flex' : 'none';
+        rawBtn.textContent = domEl.classList.contains('open') ? 'Hide domains' : `Show domains (${doms.length})`;
+        domEl.innerHTML = doms.map(r => `
+          <div style="display:flex; justify-content:space-between; gap:10px; padding-right:4px;">
+            <span class="mono" style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.domain)}</span>
+            <span style="flex-shrink:0;">${r.service ? escapeHtml(r.service) + ' · ' : ''}${fmtAgo(r.ts)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderDevices(devices) {
+      const grid = document.getElementById('devicesGrid');
+      const q = state.search.trim().toLowerCase();
+
+      const filtered = devices.filter(d => {
+        if (state.filter === 'online' && !d.online) return false;
+        if (state.filter === 'offline' && d.online) return false;
+        if (state.filter === 'blocked' && !d.blocked) return false;
+        if (q) {
+          const hay = `${d.display_name} ${d.hostname} ${d.ip} ${d.mac} ${d.note} ${d.vendor}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('devicesBadge').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="empty-state">No devices match your current filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((d, idx) => {
+        const color = avatarColors[idx % avatarColors.length];
+        const sigText = d.signal_dbm !== null ? `${d.signal_dbm} dBm` : 'Offline';
+        const linkText = d.tx_bitrate || '—';
+
+        const statusBadge = d.blocked
+          ? `<span class="status-pill status-blocked">Blocked</span>`
+          : `<span class="status-pill ${d.online ? 'status-online' : 'status-offline'}">${d.online ? 'Online' : 'Recent'}</span>`;
+
+        const timerBadge = d.timer
+          ? `<span class="status-pill status-timer">⏱ ${d.timer.action === 'block' ? 'Blocks' : 'Unblocks'} in ${fmtDuration(d.timer.remaining_seconds)}</span>`
+          : '';
+
+        return `
+          <article class="device-card ${d.online ? '' : 'offline'} ${d.blocked ? 'blocked' : ''}">
+            <div class="dev-top">
+              <div class="dev-id">
+                <div class="dev-avatar" style="background:${color}">${deviceIconSvg(d.type)}</div>
+                <div class="dev-name-wrap">
+                  <div class="dev-name">${escapeHtml(d.display_name)}</div>
+                  <div class="dev-sub mono">${escapeHtml(d.ip)} · ${escapeHtml(d.hostname)}</div>
+                </div>
+              </div>
+              <div class="status-stack">
+                ${statusBadge}
+                ${timerBadge}
+              </div>
+            </div>
+
+            <div class="dev-metrics">
+              <div class="metric-box" onclick="openTrafficModal('${escapeHtml(d.mac)}')" title="View traffic graph">
+                <div class="metric-k">Live Speed</div>
+                <div class="metric-v mono">${d.online ? `↓ ${fmtSpeed(d.down_bps)}` : '—'}</div>
+              </div>
+              <div class="metric-box" onclick="openTrafficModal('${escapeHtml(d.mac)}')" title="View traffic graph">
+                <div class="metric-k">Data Used</div>
+                <div class="metric-v mono">${fmtBytes(d.down_bytes + d.up_bytes)}</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-k">Signal</div>
+                <div class="metric-v mono">${signalBarsHtml(d.signal_dbm, d.signal_quality)}${sigText}</div>
+              </div>
+            </div>
+
+            <div class="tag-row">
+              <span class="mini-tag mono">${escapeHtml(d.mac)}</span>
+              <span class="mini-tag">${escapeHtml(d.vendor)}</span>
+              ${d.online ? `<span class="mini-tag">${escapeHtml(linkText)} · ${fmtDuration(d.connected_seconds)}</span>` : ''}
+              ${d.note ? `<span class="mini-tag">${escapeHtml(d.note)}</span>` : ''}
+            </div>
+
+            <div class="dev-actions">
+              <div class="action-group">
+                <button class="act-btn" type="button" onclick="openTrafficModal('${escapeHtml(d.mac)}')">Traffic</button>
+                <button class="act-btn ${d.timer ? 'timer-active' : ''}" type="button" onclick="openTimerModal('${escapeHtml(d.mac)}')">⏱ Timer</button>
+                <button class="act-btn ${d.blocked ? 'unblock' : 'block'}" type="button" onclick="toggleBlock('${escapeHtml(d.mac)}', ${!d.blocked})">
+                  ${d.blocked ? 'Unblock' : 'Block'}
+                </button>
+              </div>
+              <button class="act-btn" type="button" onclick="openEditModal('${escapeHtml(d.mac)}')">Edit</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function render(data) {
+      state.data = data;
+      const { hotspot, upstream, summary, devices, history } = data;
+
+      document.getElementById('sudoBanner').classList.toggle('show', !data.can_control);
+      document.getElementById('lastUpdated').textContent =
+        `Updated ${new Date(data.timestamp * 1000).toLocaleTimeString()} · ${hotspot.ap_iface}`;
+
+      document.getElementById('apSsid').textContent = hotspot.ssid || 'home';
+      document.getElementById('apStateChip').textContent = hotspot.running ? 'Active' : 'Stopped';
+      document.getElementById('apMeta').textContent = `${hotspot.gateway} · Ch ${hotspot.channel}`;
+      document.getElementById('apMeter').style.width = hotspot.running ? '100%' : '15%';
+
+      document.getElementById('upSsid').textContent = upstream.ssid;
+      document.getElementById('upSignalChip').textContent =
+        upstream.signal_dbm !== null ? `${upstream.signal_dbm} dBm` : 'Offline';
+      document.getElementById('upMeta').textContent =
+        `${upstream.iface} · ${upstream.ip}${upstream.rx_bitrate ? ' · ' + upstream.rx_bitrate : ''}`;
+      const upPct = upstream.signal_dbm !== null
+        ? Math.max(10, Math.min(100, Math.round(((upstream.signal_dbm + 95) / 60) * 100)))
+        : 0;
+      document.getElementById('upMeter').style.width = `${upPct}%`;
+
+      document.getElementById('onlineCount').textContent = summary.online_count;
+      document.getElementById('knownChip').textContent =
+        summary.blocked_count > 0 ? `${summary.blocked_count} blocked` : `${summary.known_count} known`;
+      document.getElementById('liveSpeedSum').textContent =
+        `↓ ${fmtSpeed(summary.total_down_bps)} · ↑ ${fmtSpeed(summary.total_up_bps)}`;
+
+      const totalB = summary.total_down_bytes + summary.total_up_bytes;
+      const downPct = totalB > 0 ? Math.round((summary.total_down_bytes / totalB) * 100) : 50;
+      document.getElementById('totalTraffic').textContent = fmtBytes(totalB);
+      document.getElementById('ratioChip').textContent = `↓ ${downPct}%`;
+      document.getElementById('trafficSplit').textContent =
+        `↓ ${fmtBytes(summary.total_down_bytes)} · ↑ ${fmtBytes(summary.total_up_bytes)}`;
+      document.getElementById('splitDown').style.width = `${downPct}%`;
+      document.getElementById('splitUp').style.width = `${100 - downPct}%`;
+
+      document.getElementById('chartHeadline').innerHTML =
+        `↓ ${fmtSpeed(summary.total_down_bps)} <span style="color: var(--muted); font-weight: 600; font-size: 0.9rem;">download</span>` +
+        ` &nbsp;·&nbsp; ↑ ${fmtSpeed(summary.total_up_bps)} <span style="color: var(--muted); font-weight: 600; font-size: 0.9rem;">upload</span>`;
+
+      renderCharts(history);
+      renderDevices(devices);
+      renderTrafficModal();
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        render(data);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function toggleBlock(mac, block) {
+      const res = await fetch('/api/device/block', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mac, block }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        showToast(out.error || 'Failed to update block state');
+        return;
+      }
+      showToast(block ? 'Device blocked' : 'Device unblocked');
+      fetchStatus();
+    }
+
+    function openEditModal(mac) {
+      const dev = (state.data?.devices || []).find(d => d.mac === mac);
+      if (!dev) return;
+      document.getElementById('editMac').value = dev.mac;
+      document.getElementById('modalMac').textContent = `${dev.mac} · ${dev.ip}`;
+      document.getElementById('editNickname').value = dev.nickname || '';
+      document.getElementById('editType').value = dev.type || 'device';
+      document.getElementById('editNote').value = dev.note || '';
+      document.getElementById('editModal').classList.add('open');
+      document.getElementById('editNickname').focus();
+    }
+
+    function openTimerModal(mac) {
+      const dev = (state.data?.devices || []).find(d => d.mac === mac);
+      if (!dev) return;
+      document.getElementById('timerMac').value = dev.mac;
+      document.getElementById('timerTitle').textContent = `Timer · ${dev.display_name}`;
+      document.getElementById('timerSub').textContent = `${dev.ip} · ${dev.mac}`;
+      document.getElementById('cancelTimerActionBtn').style.display = dev.timer ? 'inline-flex' : 'none';
+      updateTimerPreview();
+      document.getElementById('timerModal').classList.add('open');
+    }
+
+    function openTrafficModal(mac) {
+      state.activeTrafficMac = mac;
+      renderTrafficModal();
+      document.getElementById('trafficModal').classList.add('open');
+    }
+
+    let timerType = 'countdown';
+    let dialH = 23;
+    let dialM = 30;
+
+    function updateTimerPreview() {
+      const verb = state.timerMode === 'block_in' ? 'BLOCKS' : 'UNBLOCKS';
+      const now = new Date();
+      if (timerType === 'countdown') {
+        const mins = Number(document.getElementById('timerMinutes').value) || 30;
+        const target = new Date(now.getTime() + mins * 60000);
+        const hhmm = target.toTimeString().slice(0, 5);
+        document.getElementById('timerHeroMain').textContent = `${verb} IN ${mins >= 60 && mins % 60 === 0 ? (mins / 60) + 'H' : mins + ' MIN'}`;
+        document.getElementById('timerHeroSub').textContent = `At ${hhmm}`;
+      } else {
+        const hh = String(dialH).padStart(2, '0');
+        const mm = String(dialM).padStart(2, '0');
+        document.getElementById('dialHour').textContent = hh;
+        document.getElementById('dialMin').textContent = mm;
+        document.getElementById('timerClock').value = `${hh}:${mm}`;
+
+        const target = new Date(now);
+        target.setHours(dialH, dialM, 0, 0);
+        const isTomorrow = target <= now;
+        if (isTomorrow) target.setDate(target.getDate() + 1);
+        const diffMin = Math.max(1, Math.round((target - now) / 60000));
+        const hPart = Math.floor(diffMin / 60);
+        const mPart = diffMin % 60;
+        const rel = hPart > 0 ? `${hPart}h ${mPart}m` : `${mPart}m`;
+        document.getElementById('timerHeroMain').textContent = `${verb} AT ${hh}:${mm}`;
+        document.getElementById('timerHeroSub').textContent = `${isTomorrow ? 'Tomorrow' : 'Today'} · in ${rel}`;
+      }
+    }
+
+    document.querySelectorAll('.mode-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-card').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        state.timerMode = btn.dataset.mode;
+        updateTimerPreview();
+      });
+    });
+
+    document.getElementById('tabCountdown').addEventListener('click', () => {
+      timerType = 'countdown';
+      document.getElementById('tabCountdown').classList.add('selected');
+      document.getElementById('tabClock').classList.remove('selected');
+      document.getElementById('countdownWrap').style.display = 'block';
+      document.getElementById('clockWrap').style.display = 'none';
+      updateTimerPreview();
+    });
+
+    document.getElementById('tabClock').addEventListener('click', () => {
+      timerType = 'clock';
+      document.getElementById('tabClock').classList.add('selected');
+      document.getElementById('tabCountdown').classList.remove('selected');
+      document.getElementById('countdownWrap').style.display = 'none';
+      document.getElementById('clockWrap').style.display = 'block';
+      updateTimerPreview();
+    });
+
+    document.querySelectorAll('.dur-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.dur-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        document.getElementById('timerMinutes').value = btn.dataset.min;
+        document.getElementById('timerSlider').value = btn.dataset.min;
+        updateTimerPreview();
+      });
+    });
+
+    document.getElementById('timerSlider').addEventListener('input', (e) => {
+      const val = e.target.value;
+      document.getElementById('timerMinutes').value = val;
+      document.querySelectorAll('.dur-btn').forEach(b => {
+        b.classList.toggle('selected', b.dataset.min === val);
+      });
+      updateTimerPreview();
+    });
+
+    document.getElementById('hourUp').addEventListener('click', () => { dialH = (dialH + 1) % 24; updateTimerPreview(); });
+    document.getElementById('hourDown').addEventListener('click', () => { dialH = (dialH + 23) % 24; updateTimerPreview(); });
+    document.getElementById('minUp').addEventListener('click', () => { dialM = (dialM + 5) % 60; updateTimerPreview(); });
+    document.getElementById('minDown').addEventListener('click', () => { dialM = (dialM + 55) % 60; updateTimerPreview(); });
+
+    document.querySelectorAll('.clock-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [h, m] = btn.dataset.time.split(':').map(Number);
+        dialH = h;
+        dialM = m;
+        updateTimerPreview();
+      });
+    });
+
+    document.getElementById('timerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const mac = document.getElementById('timerMac').value;
+      const body = { mac, mode: state.timerMode };
+      if (timerType === 'clock') {
+        body.at_time = document.getElementById('timerClock').value;
+      } else {
+        body.minutes = Number(document.getElementById('timerMinutes').value);
+      }
+      const res = await fetch('/api/device/timer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        showToast(out.error || 'Failed to set timer');
+        return;
+      }
+      document.getElementById('timerModal').classList.remove('open');
+      showToast(timerType === 'clock' ? `Scheduled for ${out.target_time}` : `Timer set for ${body.minutes} min`);
+      fetchStatus();
+    });
+
+    document.getElementById('cancelTimerActionBtn').addEventListener('click', async () => {
+      const mac = document.getElementById('timerMac').value;
+      await fetch('/api/device/timer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mac, mode: 'cancel' }),
+      });
+      document.getElementById('timerModal').classList.remove('open');
+      showToast('Timer cleared');
+      fetchStatus();
+    });
+
+    document.getElementById('cancelModalBtn').addEventListener('click', () => {
+      document.getElementById('editModal').classList.remove('open');
+    });
+    document.getElementById('closeTimerModalBtn').addEventListener('click', () => {
+      document.getElementById('timerModal').classList.remove('open');
+    });
+    document.getElementById('toggleRawDomainsBtn').addEventListener('click', () => {
+      const domEl = document.getElementById('trafficDomains');
+      domEl.classList.toggle('open');
+      renderTrafficModal();
+    });
+
+    document.getElementById('closeTrafficModalBtn').addEventListener('click', () => {
+      state.activeTrafficMac = null;
+      document.getElementById('trafficDomains').classList.remove('open');
+      document.getElementById('trafficModal').classList.remove('open');
+    });
+
+    ['editModal', 'timerModal', 'trafficModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) {
+          if (id === 'trafficModal') state.activeTrafficMac = null;
+          e.target.classList.remove('open');
+        }
+      });
+    });
+
+    // Inline Hotspot Settings Drawer
+    function syncHotspotDrawerButtons() {
+      const running = Boolean(state.data?.hotspot?.running);
+      const applyBtn = document.getElementById('applyHotspotBtn');
+      const stopBtn = document.getElementById('stopHotspotBtn');
+      stopBtn.style.display = running ? 'inline-flex' : 'none';
+      applyBtn.textContent = running ? 'Apply & Restart' : 'Start Hotspot';
+      applyBtn.style.background = running ? 'var(--yellow)' : 'var(--green)';
+      applyBtn.style.borderColor = running ? 'var(--yellow)' : 'var(--green)';
+    }
+
+    document.getElementById('hotspotCard').addEventListener('click', () => {
+      const drawer = document.getElementById('hotspotDrawer');
+      const willOpen = !drawer.classList.contains('open');
+      document.getElementById('upstreamDrawer').classList.remove('open');
+      if (willOpen) {
+        const hs = state.data?.hotspot || {};
+        document.getElementById('hsSsid').value = hs.ssid || 'home';
+        document.getElementById('hsChannel').value = hs.channel || '10';
+        document.getElementById('hsGateway').value = hs.gateway || '192.168.77.1';
+        document.getElementById('hsPassword').value = '';
+        syncHotspotDrawerButtons();
+      }
+      drawer.classList.toggle('open', willOpen);
+    });
+
+    document.getElementById('closeHotspotDrawerBtn').addEventListener('click', () => {
+      document.getElementById('hotspotDrawer').classList.remove('open');
+    });
+
+    document.getElementById('togglePwBtn').addEventListener('click', () => {
+      const inp = document.getElementById('hsPassword');
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      document.getElementById('togglePwBtn').textContent = isPw ? 'Hide' : 'Show';
+    });
+
+    document.getElementById('stopHotspotBtn').addEventListener('click', async () => {
+      showToast('Stopping hotspot…');
+      const res = await fetch('/api/hotspot/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const out = await res.json();
+      showToast(res.ok ? 'Hotspot stopped' : (out.error || 'Failed to stop'));
+      document.getElementById('hotspotDrawer').classList.remove('open');
+      fetchStatus();
+    });
+
+    document.getElementById('hotspotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('applyHotspotBtn');
+      btn.textContent = 'Applying…';
+      btn.disabled = true;
+      const res = await fetch('/api/hotspot/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ssid: document.getElementById('hsSsid').value,
+          password: document.getElementById('hsPassword').value,
+          channel: document.getElementById('hsChannel').value,
+          gateway: document.getElementById('hsGateway').value,
+          upstream_iface: state.data?.upstream?.iface || 'wlo1',
+        }),
+      });
+      const out = await res.json();
+      syncHotspotDrawerButtons();
+      btn.disabled = false;
+      if (!res.ok) {
+        showToast(out.error || 'Failed to apply settings');
+        if ((out.error || '').toLowerCase().includes('password')) {
+          const pw = document.getElementById('hsPassword');
+          pw.style.borderColor = 'var(--pink)';
+          pw.focus();
+        }
+        return;
+      }
+      document.getElementById('hsPassword').style.borderColor = '';
+      document.getElementById('hotspotDrawer').classList.remove('open');
+      showToast(out.message || 'Hotspot updated!');
+      fetchStatus();
+    });
+
+    // Inline Upstream Wi-Fi Switcher Drawer
+    let selectedWifiSsid = null;
+
+    function wifiBarsHtml(pct, isConnected) {
+      const levels = pct >= 70 ? 4 : pct >= 45 ? 3 : pct >= 25 ? 2 : 1;
+      const cls = isConnected ? 'style="background:var(--ink)"' : 'style="background:var(--pink)"';
+      return `<span class="sig-wrap">${[4, 7, 10, 12].map((h, i) => `<span class="sig-bar" ${i < levels ? cls : ''} style="height:${h}px"></span>`).join('')}</span>`;
+    }
+
+    async function loadWifiNetworks(rescan = false) {
+      const list = document.getElementById('wifiList');
+      list.innerHTML = '<div style="color:var(--muted); font-size:0.82rem;">Scanning nearby Wi-Fi networks…</div>';
+      const res = await fetch(`/api/wifi/networks${rescan ? '?rescan=1' : ''}`, { cache: 'no-store' });
+      const data = await res.json();
+      const nets = data.networks || [];
+      if (!nets.length) {
+        list.innerHTML = '<div style="color:var(--muted); font-size:0.82rem;">No Wi-Fi networks found.</div>';
+        return;
+      }
+      list.innerHTML = nets.map(n => {
+        const isSel = selectedWifiSsid === n.ssid && !n.in_use;
+        return `
+          <div class="wifi-card ${n.in_use ? 'connected' : ''}" onclick="selectUpstreamWifi('${escapeHtml(n.ssid)}', ${n.in_use})">
+            <div class="wifi-top">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(n.ssid)}</span>
+              ${wifiBarsHtml(n.signal, n.in_use)}
+            </div>
+            <div class="wifi-meta">
+              <span>${n.in_use ? 'Connected' : escapeHtml(n.security)}</span>
+              <span>${n.signal}%</span>
+            </div>
+            ${isSel ? `
+              <form class="wifi-inline-pw" onsubmit="connectWifiInline(event, '${escapeHtml(n.ssid)}')" onclick="event.stopPropagation()">
+                <input type="password" id="inlinePwInput" placeholder="Password (if needed)" autofocus />
+                <button type="submit" class="pill-btn white" style="padding:6px 12px; font-size:0.74rem;">Go →</button>
+              </form>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+      if (selectedWifiSsid) {
+        const inp = document.getElementById('inlinePwInput');
+        if (inp) inp.focus();
+      }
+    }
+
+    function selectUpstreamWifi(ssid, inUse) {
+      if (inUse) {
+        showToast(`Already connected to ${ssid}`);
+        return;
+      }
+      selectedWifiSsid = (selectedWifiSsid === ssid) ? null : ssid;
+      loadWifiNetworks(false);
+    }
+
+    async function connectWifiInline(e, ssid) {
+      e.preventDefault();
+      const password = document.getElementById('inlinePwInput')?.value || '';
+      showToast(`Connecting to ${ssid}…`);
+      const res = await fetch('/api/wifi/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ssid, password, iface: state.data?.upstream?.iface || 'wlo1' }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        showToast(out.error || 'Connection failed');
+        return;
+      }
+      selectedWifiSsid = null;
+      document.getElementById('upstreamDrawer').classList.remove('open');
+      showToast(`Connected to ${ssid}`);
+      fetchStatus();
+    }
+
+    document.getElementById('upstreamCard').addEventListener('click', () => {
+      const drawer = document.getElementById('upstreamDrawer');
+      const willOpen = !drawer.classList.contains('open');
+      document.getElementById('hotspotDrawer').classList.remove('open');
+      selectedWifiSsid = null;
+      if (willOpen) {
+        const up = state.data?.upstream || {};
+        document.getElementById('upstreamCurrentSub').textContent = `Tap any network to switch (${up.iface || 'wlo1'})`;
+        loadWifiNetworks(false);
+      }
+      drawer.classList.toggle('open', willOpen);
+    });
+
+    document.getElementById('closeUpstreamDrawerBtn').addEventListener('click', () => {
+      document.getElementById('upstreamDrawer').classList.remove('open');
+    });
+
+    document.getElementById('rescanWifiBtn').addEventListener('click', () => loadWifiNetworks(true));
+
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        mac: document.getElementById('editMac').value,
+        nickname: document.getElementById('editNickname').value,
+        type: document.getElementById('editType').value,
+        note: document.getElementById('editNote').value,
+      };
+      await fetch('/api/device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      document.getElementById('editModal').classList.remove('open');
+      showToast('Device updated');
+      fetchStatus();
+    });
+
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.filter = btn.dataset.filter;
+        if (state.data) renderDevices(state.data.devices);
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      if (state.data) renderDevices(state.data.devices);
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', fetchStatus);
+
+    document.getElementById('toggleLiveBtn').addEventListener('click', () => {
+      state.live = !state.live;
+      document.getElementById('liveDot').classList.toggle('paused', !state.live);
+      document.getElementById('liveText').textContent = state.live ? 'Live · 2s' : 'Paused';
+    });
+
+    fetchStatus();
+    setInterval(() => {
+      if (state.live) fetchStatus();
+    }, 2000);
+  </script>
+</body>
+</html>

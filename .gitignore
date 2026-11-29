@@ -1,0 +1,6 @@
+hotspot.json
+devices.json
+logo-work/
+__pycache__/
+*.pyc
+.DS_Store
