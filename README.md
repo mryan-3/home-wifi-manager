@@ -2,6 +2,8 @@
 
 A lightweight, zero-dependency web dashboard for managing a Linux `create_ap` Wi-Fi hotspot (`ap0`) and upstream Wi-Fi (`wlo1`).
 
+![Home Wi-Fi Manager](docs/preview.png)
+
 ## Features
 
 - **Live Bento Dashboard**: Monitor your hotspot status, upstream Wi-Fi signal/link speed, connected devices, and real-time throughput.

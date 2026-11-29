@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home Wi-Fi Manager — One connection, every device</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23FF6BB5'/%3E%3Cg fill='none' stroke='%2309090B' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17.5a10 10 0 0 1 14 0'/%3E%3Cpath d='M5.5 13.5a15 15 0 0 1 21 0'/%3E%3Cpath d='M12.5 21a5 5 0 0 1 7 0'/%3E%3Ccircle cx='16' cy='24.5' r='1.2' fill='%2309090B'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070708;
+      --surface: #121215;
+      --surface-2: #1A1A1F;
+      --border: #26262C;
+      --text: #F5F5F7;
+      --muted: #8E8E98;
+      --ink: #09090B;
+
+      --green: #2EE56B;
+      --pink: #FF6BB5;
+      --yellow: #F6E24B;
+      --blue: #4794FF;
+      --white: #FFFFFF;
+
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; overflow-x: hidden; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1120px;
+      padding: 24px 20px 56px;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--pink);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+    }
+
+    .pill-link {
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 9px 17px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.14s ease;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+
+    .pill-link:hover { transform: translateY(-2px); }
+    .pill-white { background: var(--white); color: var(--ink); }
+    .pill-dark { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+
+    .mosaic {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+    }
+
+    .tile {
+      border-radius: 26px;
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .t-dark { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .t-pink { background: var(--pink); color: var(--ink); }
+    .t-yellow { background: var(--yellow); color: var(--ink); }
+    .t-green { background: var(--green); color: var(--ink); }
+    .t-blue { background: var(--blue); color: var(--ink); }
+
+    .c-7 { grid-column: span 7; }
+    .c-5 { grid-column: span 5; }
+    .c-4 { grid-column: span 4; }
+    .c-3 { grid-column: span 3; }
+    .c-8 { grid-column: span 8; }
+
+    .stack-col {
+      grid-column: span 4;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .c-7, .c-5, .c-4, .c-3, .c-8, .stack-col { grid-column: span 12; }
+    }
+
+    .starburst-bg {
+      position: absolute;
+      right: -36px;
+      top: -36px;
+      width: 190px;
+      height: 190px;
+      opacity: 0.14;
+      color: var(--pink);
+      pointer-events: none;
+    }
+
+    .starburst-sm {
+      position: absolute;
+      right: -14px;
+      top: -14px;
+      width: 84px;
+      height: 84px;
+      opacity: 0.16;
+      pointer-events: none;
+    }
+
+    .hero-h1 {
+      font-size: clamp(2rem, 4vw, 3.1rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.04;
+      margin-bottom: 14px;
+      max-width: 14ch;
+    }
+
+    .hero-h1 .pink { color: var(--pink); }
+    .hero-h1 .green { color: var(--green); }
+
+    .hero-p {
+      font-size: 0.98rem;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 40ch;
+      margin-bottom: 22px;
+    }
+
+    /* Interactive Simulator Tile */
+    .sim-top {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .sim-mini {
+      border-radius: 18px;
+      padding: 13px 14px;
+      color: var(--ink);
+    }
+
+    .sim-mini.yellow { background: var(--yellow); }
+    .sim-mini.green { background: var(--green); }
+    .sim-mini .k { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; opacity: 0.72; }
+    .sim-mini .v { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em; margin-top: 2px; }
+    .sim-mini .s { font-size: 0.7rem; font-weight: 700; font-family: var(--font-mono); opacity: 0.8; margin-top: 2px; }
+
+    .sim-row {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .sim-row.is-blocked { border-color: rgba(255, 107, 181, 0.55); opacity: 0.68; }
+
+    .sim-left { display: flex; align-items: center; gap: 9px; }
+    .sim-av {
+      width: 30px; height: 30px; border-radius: 9px;
+      display: grid; place-items: center; font-weight: 800; font-size: 0.74rem; color: var(--ink);
+    }
+    .sim-name { font-weight: 800; font-size: 0.84rem; }
+    .sim-meta { font-size: 0.7rem; color: var(--muted); font-family: var(--font-mono); }
+
+    .sim-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: var(--font-sans);
+      font-weight: 800;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .sim-btn.pink { background: var(--pink); color: var(--ink); }
+    .sim-btn.green { background: var(--green); color: var(--ink); }
+
+    .tile h3 {
+      font-size: 1.28rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 8px;
+    }
+
+    .tile p.desc {
+      font-size: 0.86rem;
+      line-height: 1.45;
+      opacity: 0.85;
+    }
+
+    .t-dark p.desc { color: var(--muted); opacity: 1; }
+
+    .clock-pill {
+      margin-top: 16px;
+      background: var(--ink);
+      color: var(--yellow);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+    }
+
+    .clock-pill strong { font-size: 1.45rem; letter-spacing: -0.02em; }
+    .clock-pill span { font-size: 0.74rem; color: var(--text); font-family: var(--font-sans); font-weight: 700; }
+
+    .switch-preview {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+
+    .net-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .speed-bars {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.74rem;
+      font-weight: 800;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(9, 9, 11, 0.18);
+      overflow: hidden;
+    }
+
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--ink); }
+
+    .code-line {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      border-radius: 14px;
+      color: var(--green);
+      overflow-x: auto;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .foot {
+      margin-top: 26px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .foot a { color: var(--text); text-decoration: none; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="#">
+        <span class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+            <circle cx="12" cy="20" r="1"/>
+          </svg>
+        </span>
+        Home Wi-Fi
+      </a>
+      <div style="display:flex; gap:8px;">
+        <a class="pill-link pill-dark" href="#install">Install</a>
+        <a class="pill-link pill-white" href="https://github.com/mryan-3/home-wifi-manager" target="_blank" rel="noreferrer">GitHub →</a>
+      </div>
+    </nav>
+
+    <main class="mosaic">
+      <!-- Asymmetric Hero Left -->
+      <div class="tile t-dark c-7">
+        <svg class="starburst-bg" viewBox="0 0 100 100" fill="currentColor">
+          <path d="M50 0 L56 40 L92 18 L64 48 L98 62 L60 60 L72 98 L50 66 L28 98 L40 60 L2 62 L36 48 L8 18 L44 40 Z"/>
+        </svg>
+        <div>
+          <h1 class="hero-h1">One Wi-Fi login. <span class="pink">Every device</span> in your <span class="green">home</span>.</h1>
+          <p class="hero-p">Turn your Linux laptop into a fast home hotspot—see live speeds, block devices, and schedule timers from one dashboard.</p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <a class="pill-link pill-white" href="#install">Run in 10s ↓</a>
+          <a class="pill-link pill-dark" href="https://github.com/mryan-3/home-wifi-manager" target="_blank" rel="noreferrer">View Source</a>
+        </div>
+      </div>
+
+      <!-- Interactive Simulator Right -->
+      <div class="tile t-dark c-5">
+        <div class="sim-top">
+          <div class="sim-mini yellow">
+            <div class="k">Hotspot</div>
+            <div class="v">home</div>
+            <div class="s">Ch 10 · 192.168.77.1</div>
+          </div>
+          <div class="sim-mini green">
+            <div class="k">Online</div>
+            <div class="v" id="demoOnline">3</div>
+            <div class="s">↓ 1.4 MB/s</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sim-row" id="row1">
+            <div class="sim-left">
+              <div class="sim-av" style="background:var(--green)">R</div>
+              <div>
+                <div class="sim-name">Phone 1</div>
+                <div class="sim-meta">↓ 1.1 MB/s · -48 dBm</div>
+              </div>
+            </div>
+            <button class="sim-btn pink" type="button" onclick="toggleDemo('row1', this)">Block</button>
+          </div>
+          <div class="sim-row" id="row2">
+            <div class="sim-left">
+              <div class="sim-av" style="background:var(--pink)">L</div>
+              <div>
+                <div class="sim-name">Laptop</div>
+                <div class="sim-meta">⏱ 23:30 · -32 dBm</div>
+              </div>
+            </div>
+            <button class="sim-btn pink" type="button" onclick="toggleDemo('row2', this)">Block</button>
+          </div>
+          <div class="sim-row" id="row3">
+            <div class="sim-left">
+              <div class="sim-av" style="background:var(--yellow)">T</div>
+              <div>
+                <div class="sim-name">Smart TV</div>
+                <div class="sim-meta">↓ 340 KB/s · -54 dBm</div>
+              </div>
+            </div>
+            <button class="sim-btn pink" type="button" onclick="toggleDemo('row3', this)">Block</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tall Pink Card: Timers & Blocking -->
+      <div class="tile t-pink c-5">
+        <svg class="starburst-sm" viewBox="0 0 100 100" fill="currentColor">
+          <path d="M50 0 L57 38 L95 25 L65 50 L95 75 L57 62 L50 100 L43 62 L5 75 L35 50 L5 25 L43 38 Z"/>
+        </svg>
+        <div>
+          <h3>Block now or set a clock timer</h3>
+          <p class="desc">Cut off any device with one tap, set a countdown, or schedule an exact bedtime.</p>
+        </div>
+        <div class="clock-pill">
+          <div>
+            <span>BLOCKS AT</span><br>
+            <strong>23:30</strong>
+          </div>
+          <span>Auto · Today</span>
+        </div>
+      </div>
+
+      <!-- Middle Stacked Column -->
+      <div class="stack-col">
+        <div class="tile t-green" style="flex:1;">
+          <div>
+            <h3>Live speeds &amp; data usage</h3>
+            <p class="desc">See who is using bandwidth in real time.</p>
+          </div>
+          <svg viewBox="0 0 220 34" width="100%" height="34" preserveAspectRatio="none" style="margin-top:12px;">
+            <polyline fill="none" stroke="#09090B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="2,28 30,24 55,10 82,22 110,6 140,18 168,12 195,24 218,8"/>
+          </svg>
+        </div>
+
+        <div class="tile t-dark" style="flex:1;">
+          <div>
+            <h3>Switch upstream Wi-Fi</h3>
+            <p class="desc">Hop networks or rotate your hotspot password in-place.</p>
+          </div>
+          <div class="switch-preview">
+            <span class="net-pill" style="background:var(--green); color:var(--ink);">I-Connect</span>
+            <span style="color:var(--muted);">→</span>
+            <span class="net-pill" style="background:var(--surface-2); border:1px solid var(--border);">Any Wi-Fi</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tall Yellow Card: Speed & Low Latency -->
+      <div class="tile t-yellow c-3">
+        <div>
+          <h3>Faster, lower-lag sharing</h3>
+          <p class="desc">Runs 802.11n with <code>fq_codel</code> and power-save off for smooth gaming and calls.</p>
+        </div>
+        <div class="speed-bars">
+          <div class="bar-row">
+            <span>802.11n</span>
+            <div class="bar-track"><div class="bar-fill" style="width:92%;"></div></div>
+          </div>
+          <div class="bar-row">
+            <span>LATENCY</span>
+            <div class="bar-track"><div class="bar-fill" style="width:24%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Blue + Install -->
+      <div class="tile t-blue c-4">
+        <h3>Zero bloat</h3>
+        <p class="desc">Pure Python 3 stdlib (~15 MB RAM). No Node build or pip packages.</p>
+      </div>
+
+      <div class="tile t-dark c-8" id="install">
+        <h3 style="margin-bottom:12px;">Clone &amp; run in one line</h3>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <div class="code-line" id="cmdText">git clone https://github.com/mryan-3/home-wifi-manager && cd home-wifi-manager && sudo python3 server.py</div>
+          <button class="pill-link pill-white" id="copyBtn" type="button">Copy</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <span>Built for Linux <code>create_ap</code> hotspots</span>
+      <a href="https://github.com/mryan-3/home-wifi-manager" target="_blank" rel="noreferrer">mryan-3/home-wifi-manager</a>
+    </footer>
+  </div>
+
+  <script>
+    function toggleDemo(rowId, btn) {
+      const row = document.getElementById(rowId);
+      const blocked = row.classList.toggle('is-blocked');
+      btn.textContent = blocked ? 'Unblock' : 'Block';
+      btn.classList.toggle('pink', !blocked);
+      btn.classList.toggle('green', blocked);
+      const blockedCount = document.querySelectorAll('.sim-row.is-blocked').length;
+      document.getElementById('demoOnline').textContent = String(3 - blockedCount);
+    }
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      const text = document.getElementById('cmdText').textContent;
+      await navigator.clipboard.writeText(text);
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+    });
+  </script>
+</body>
+</html>
