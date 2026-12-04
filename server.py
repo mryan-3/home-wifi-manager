@@ -89,6 +89,7 @@ _prev_samples: dict[str, dict[str, float]] = {}
 _history: list[dict[str, Any]] = []
 _device_history: dict[str, list[dict[str, Any]]] = {}
 _timers: dict[str, dict[str, Any]] = {}
+_sleep_timer: dict[str, Any] | None = None
 _ip_activity: dict[str, list[dict[str, Any]]] = {}
 MAX_HISTORY = 60
 MAX_ACTIVITY = 30
@@ -151,25 +152,53 @@ def get_blocked_macs(ap_iface: str) -> set[str]:
     return blocked
 
 
+def kick_mac_station(mac: str) -> None:
+    """Ask hostapd to immediately deauthenticate a client so active streams drop."""
+    for d in find_create_ap_dirs():
+        ctrl = d / "hostapd_ctrl"
+        try:
+            if ctrl.exists():
+                run_priv(["hostapd_cli", "-p", str(ctrl), "deauthenticate", mac.lower()])
+                break
+        except OSError:
+            pass
+
+
 def set_mac_blocked(mac: str, ap_iface: str, block: bool) -> tuple[bool, str]:
     mac_u = mac.upper()
-    rule = ["FORWARD", "-i", ap_iface, "-m", "mac", "--mac-source", mac_u, "-j", "DROP"]
+    fwd_rule = ["FORWARD", "-i", ap_iface, "-m", "mac", "--mac-source", mac_u, "-j", "DROP"]
+    ui_rule = ["INPUT", "-i", ap_iface, "-m", "mac", "--mac-source", mac_u, "-p", "tcp", "--dport", str(DEFAULT_PORT), "-j", "DROP"]
+    rules = [("iptables", fwd_rule), ("ip6tables", fwd_rule), ("iptables", ui_rule)]
+
     if block:
-        exists, _ = run_priv(["iptables", "-C", *rule])
-        if exists:
-            return True, "Already blocked"
-        ok, msg = run_priv(["iptables", "-I", *rule])
-        return ok, msg or "Blocked"
+        primary_ok = False
+        primary_msg = ""
+        for bin_name, rule in rules:
+            exists, _ = run_priv([bin_name, "-C", *rule])
+            if exists:
+                if bin_name == "iptables" and rule is fwd_rule:
+                    primary_ok = True
+                continue
+            ok, msg = run_priv([bin_name, "-I", *rule])
+            if bin_name == "iptables" and rule is fwd_rule:
+                primary_ok, primary_msg = ok, msg
+        if not primary_ok:
+            return False, primary_msg or "Failed to add iptables rule"
+        kick_mac_station(mac)
+        return True, "Blocked"
     else:
         removed = False
-        for _ in range(5):
-            exists, _ = run_priv(["iptables", "-C", *rule])
-            if not exists:
-                break
-            ok, msg = run_priv(["iptables", "-D", *rule])
-            if not ok:
-                return False, msg
-            removed = True
+        for bin_name, rule in rules:
+            for _ in range(5):
+                exists, _ = run_priv([bin_name, "-C", *rule])
+                if not exists:
+                    break
+                ok, msg = run_priv([bin_name, "-D", *rule])
+                if not ok:
+                    if bin_name == "iptables" and rule is fwd_rule:
+                        return False, msg
+                    break
+                removed = True
         return True, "Unblocked" if removed else "Already unblocked"
 
 
@@ -515,18 +544,25 @@ def parse_upstream(iface: str) -> dict[str, Any]:
 
 
 def timer_worker() -> None:
+    global _sleep_timer
     while True:
         time.sleep(1.0)
         now = time.time()
         due: list[tuple[str, str, str]] = []
+        do_sleep = False
         with _state_lock:
             for mac, tinfo in list(_timers.items()):
                 if now >= tinfo["expires_at"]:
                     due.append((mac, tinfo["action"], tinfo.get("ap_iface", "ap0")))
                     del _timers[mac]
+            if _sleep_timer and now >= _sleep_timer["expires_at"]:
+                _sleep_timer = None
+                do_sleep = True
 
         for mac, action, ap_iface in due:
             set_mac_blocked(mac, ap_iface, block=(action == "block"))
+        if do_sleep:
+            run_priv(["systemctl", "suspend"], timeout=5.0)
 
 
 def collect_snapshot() -> dict[str, Any]:
@@ -682,11 +718,20 @@ def collect_snapshot() -> dict[str, Any]:
             del _history[: len(_history) - MAX_HISTORY]
 
         history_copy = list(_history)
+        sleep_payload = None
+        if _sleep_timer:
+            rem_s = max(0, int(round(_sleep_timer["expires_at"] - now)))
+            sleep_payload = {
+                "expires_at": int(_sleep_timer["expires_at"]),
+                "remaining_seconds": rem_s,
+                "target_time": _sleep_timer["target_time"],
+            }
 
     return {
         "timestamp": int(now),
         "can_control": can_ctrl,
         "can_sniff": os.geteuid() == 0,
+        "sleep_timer": sleep_payload,
         "hotspot": {
             "running": ap["running"],
             "ssid": ap["ssid"],
@@ -806,6 +851,12 @@ def tune_network_latency(ap_iface: str, upstream_iface: str) -> dict[str, bool]:
     return res
 
 
+def get_iface_channel(iface: str) -> str | None:
+    out = run_cmd(["iw", "dev", iface, "info"])
+    m = re.search(r"channel\s+(\d+)", out)
+    return m.group(1) if m else None
+
+
 def apply_hotspot_config(ssid: str, password: str, channel: str, gateway: str, upstream_iface: str) -> tuple[bool, str]:
     if os.geteuid() != 0:
         return False, "Root privileges required. Start server with sudo."
@@ -813,12 +864,14 @@ def apply_hotspot_config(ssid: str, password: str, channel: str, gateway: str, u
     if ap["running"]:
         stop_hotspot(ap["ap_iface"])
 
-    ht_capab = "[HT40-]" if int(channel) >= 7 else "[HT40+]"
+    # Match upstream radio channel if wlo1 is already associated so hostapd never hits a channel mismatch
+    actual_chan = get_iface_channel(upstream_iface) or str(channel)
+
     log_path = Path("/tmp/wifi-manager-create_ap.log")
     cmd = [
         "create_ap",
         "--ieee80211n",
-        "--ht_capab", ht_capab,
+        "--ht_capab", "[SHORT-GI-20]",
         "-g", gateway,
         upstream_iface,
         upstream_iface,
@@ -826,11 +879,11 @@ def apply_hotspot_config(ssid: str, password: str, channel: str, gateway: str, u
     ]
     if password:
         cmd.append(password)
-    cmd.extend(["-c", str(channel)])
+    cmd.extend(["-c", str(actual_chan)])
 
     try:
         with open(log_path, "ab") as lf:
-            subprocess.Popen(
+            proc = subprocess.Popen(
                 cmd,
                 stdout=lf,
                 stderr=subprocess.STDOUT,
@@ -840,14 +893,16 @@ def apply_hotspot_config(ssid: str, password: str, channel: str, gateway: str, u
     except Exception as exc:
         return False, str(exc)
 
-    # Wait briefly for ap interface to come up, then tune latency
-    for _ in range(10):
+    # Wait briefly for ap interface to come up, or detect early exit
+    for _ in range(12):
         time.sleep(0.5)
+        if proc.poll() is not None:
+            return False, "Hotspot failed to start (check /tmp/wifi-manager-create_ap.log)"
         info = parse_create_ap_info()
         if info["running"]:
             tune_network_latency(info["ap_iface"], upstream_iface)
-            return True, "Hotspot started (802.11n + Low-Latency)"
-    return True, "Hotspot starting (check status in a moment)"
+            return True, f"Hotspot started on Ch {actual_chan} (802.11n + Low-Latency)"
+    return True, f"Hotspot starting on Ch {actual_chan}…"
 
 
 class WifiManagerHandler(SimpleHTTPRequestHandler):
@@ -893,6 +948,25 @@ class WifiManagerHandler(SimpleHTTPRequestHandler):
         body = self.read_json()
         if body is None:
             self.send_json({"error": "Invalid JSON"}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if parsed.path == "/api/sleep":
+            global _sleep_timer
+            action = str(body.get("action", "set")).strip()
+            if action == "cancel":
+                with _state_lock:
+                    _sleep_timer = None
+                self.send_json({"ok": True, "sleep_timer": None})
+                return
+            at_time = str(body.get("at_time", "")).strip()
+            parsed_time = compute_next_clock_timestamp(at_time)
+            if parsed_time is None:
+                self.send_json({"error": "Invalid clock time (use HH:MM)"}, status=HTTPStatus.BAD_REQUEST)
+                return
+            expires_at, target_label = parsed_time
+            with _state_lock:
+                _sleep_timer = {"expires_at": expires_at, "target_time": target_label}
+            self.send_json({"ok": True, "target_time": target_label, "expires_at": int(expires_at)})
             return
 
         if parsed.path == "/api/hotspot/apply":

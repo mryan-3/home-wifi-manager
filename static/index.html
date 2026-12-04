@@ -1103,6 +1103,9 @@
       </div>
 
       <div class="top-actions">
+        <button class="pill-btn" id="sleepBtn" type="button" title="Schedule laptop sleep">
+          <span id="sleepBtnText">🌙 Sleep</span>
+        </button>
         <button class="pill-btn" id="toggleLiveBtn" type="button" title="Pause or resume 2-second auto-refresh">
           <span class="live-dot" id="liveDot"></span>
           <span id="liveText">Live · 2s</span>
@@ -1113,6 +1116,43 @@
         </button>
       </div>
     </header>
+
+    <!-- Inline Laptop Sleep Strip -->
+    <div class="card card-dark inline-drawer" id="sleepDrawer" style="margin-bottom: 18px; border-color: rgba(246, 226, 75, 0.45); padding: 16px 20px;">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;">
+        <div style="background:var(--yellow); color:var(--ink); border-radius:18px; padding:12px 16px; position:relative; overflow:hidden; min-width:210px;">
+          <div style="font-size:0.68rem; font-weight:800; text-transform:uppercase; opacity:0.72;">Laptop Sleep</div>
+          <div class="mono" id="sleepHeroMain" style="font-size:1.25rem; font-weight:800; letter-spacing:-0.02em;">SLEEPS AT 01:00</div>
+          <div id="sleepHeroSub" style="font-size:0.76rem; font-weight:700; opacity:0.8;">Tonight</div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:6px; background:var(--surface-2); border:1px solid var(--border); border-radius:16px; padding:6px 10px;">
+            <button type="button" class="dial-btn" id="sleepHourDown" style="width:28px; height:28px;">−</button>
+            <span class="mono" id="sleepDialHour" style="font-size:1.25rem; font-weight:700; min-width:26px; text-align:center;">01</span>
+            <button type="button" class="dial-btn" id="sleepHourUp" style="width:28px; height:28px;">+</button>
+            <span class="mono" style="color:var(--muted); font-weight:700;">:</span>
+            <button type="button" class="dial-btn" id="sleepMinDown" style="width:28px; height:28px;">−</button>
+            <span class="mono" id="sleepDialMin" style="font-size:1.25rem; font-weight:700; min-width:26px; text-align:center;">00</span>
+            <button type="button" class="dial-btn" id="sleepMinUp" style="width:28px; height:28px;">+</button>
+          </div>
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="preset-btn sleep-preset" data-time="23:30">23:30</button>
+            <button type="button" class="preset-btn sleep-preset" data-time="00:00">00:00</button>
+            <button type="button" class="preset-btn sleep-preset" data-time="00:30">00:30</button>
+            <button type="button" class="preset-btn sleep-preset" data-time="01:00">01:00</button>
+            <button type="button" class="preset-btn sleep-preset" data-time="01:30">01:30</button>
+          </div>
+        </div>
+
+        <div class="action-group">
+          <button class="pill-btn pink" id="cancelSleepBtn" type="button" style="display:none; padding:8px 14px;">Cancel</button>
+          <button class="pill-btn white" id="setSleepBtn" type="button" style="padding:8px 16px;">Set Sleep</button>
+          <button class="act-btn" id="closeSleepDrawerBtn" type="button">✕</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Sudo Notice Banner (only shown if server lacks iptables permission) -->
     <div class="sudo-banner" id="sudoBanner">
@@ -1707,6 +1747,16 @@
       const { hotspot, upstream, summary, devices, history } = data;
 
       document.getElementById('sudoBanner').classList.toggle('show', !data.can_control);
+
+      const sleepBtn = document.getElementById('sleepBtn');
+      const sleepText = document.getElementById('sleepBtnText');
+      if (data.sleep_timer) {
+        sleepBtn.classList.add('yellow');
+        sleepText.textContent = `🌙 ${data.sleep_timer.target_time} (${fmtDuration(data.sleep_timer.remaining_seconds)})`;
+      } else {
+        sleepBtn.classList.remove('yellow');
+        sleepText.textContent = '🌙 Sleep';
+      }
       document.getElementById('lastUpdated').textContent =
         `Updated ${new Date(data.timestamp * 1000).toLocaleTimeString()} · ${hotspot.ap_iface}`;
 
@@ -1958,6 +2008,90 @@
           e.target.classList.remove('open');
         }
       });
+    });
+
+    // Inline Laptop Sleep Strip
+    let sleepH = 1;
+    let sleepM = 0;
+
+    function updateSleepPreview() {
+      const hh = String(sleepH).padStart(2, '0');
+      const mm = String(sleepM).padStart(2, '0');
+      document.getElementById('sleepDialHour').textContent = hh;
+      document.getElementById('sleepDialMin').textContent = mm;
+      const now = new Date();
+      const target = new Date(now);
+      target.setHours(sleepH, sleepM, 0, 0);
+      const isTomorrow = target <= now;
+      if (isTomorrow) target.setDate(target.getDate() + 1);
+      const diffMin = Math.max(1, Math.round((target - now) / 60000));
+      const hPart = Math.floor(diffMin / 60);
+      const mPart = diffMin % 60;
+      const rel = hPart > 0 ? `${hPart}h ${mPart}m` : `${mPart}m`;
+      document.getElementById('sleepHeroMain').textContent = `SLEEPS AT ${hh}:${mm}`;
+      document.getElementById('sleepHeroSub').textContent = `${isTomorrow ? 'Tomorrow' : 'Today'} · in ${rel}`;
+    }
+
+    document.getElementById('sleepBtn').addEventListener('click', () => {
+      const drawer = document.getElementById('sleepDrawer');
+      const willOpen = !drawer.classList.contains('open');
+      if (willOpen) {
+        const active = state.data?.sleep_timer;
+        if (active && active.target_time) {
+          const [h, m] = active.target_time.split(':').map(Number);
+          sleepH = h;
+          sleepM = m;
+        }
+        document.getElementById('cancelSleepBtn').style.display = active ? 'inline-flex' : 'none';
+        updateSleepPreview();
+      }
+      drawer.classList.toggle('open', willOpen);
+    });
+
+    document.getElementById('closeSleepDrawerBtn').addEventListener('click', () => {
+      document.getElementById('sleepDrawer').classList.remove('open');
+    });
+
+    document.getElementById('sleepHourUp').addEventListener('click', () => { sleepH = (sleepH + 1) % 24; updateSleepPreview(); });
+    document.getElementById('sleepHourDown').addEventListener('click', () => { sleepH = (sleepH + 23) % 24; updateSleepPreview(); });
+    document.getElementById('sleepMinUp').addEventListener('click', () => { sleepM = (sleepM + 5) % 60; updateSleepPreview(); });
+    document.getElementById('sleepMinDown').addEventListener('click', () => { sleepM = (sleepM + 55) % 60; updateSleepPreview(); });
+
+    document.querySelectorAll('.sleep-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [h, m] = btn.dataset.time.split(':').map(Number);
+        sleepH = h;
+        sleepM = m;
+        updateSleepPreview();
+      });
+    });
+
+    document.getElementById('setSleepBtn').addEventListener('click', async () => {
+      const at_time = `${String(sleepH).padStart(2, '0')}:${String(sleepM).padStart(2, '0')}`;
+      const res = await fetch('/api/sleep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set', at_time }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        showToast(out.error || 'Failed to schedule sleep');
+        return;
+      }
+      document.getElementById('sleepDrawer').classList.remove('open');
+      showToast(`Laptop will sleep at ${out.target_time}`);
+      fetchStatus();
+    });
+
+    document.getElementById('cancelSleepBtn').addEventListener('click', async () => {
+      await fetch('/api/sleep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel' }),
+      });
+      document.getElementById('sleepDrawer').classList.remove('open');
+      showToast('Sleep timer cancelled');
+      fetchStatus();
     });
 
     // Inline Hotspot Settings Drawer
